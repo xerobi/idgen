@@ -1,0 +1,62 @@
+{
+  "name": "@xerobi/idgen",
+  "version": "0.1.0",
+  "description": "Configurable prefixed random ID and UUID generation for Xerobi projects.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xerobi/idgen.git"
+  },
+  "homepage": "https://github.com/xerobi/idgen#readme",
+  "bugs": {
+    "url": "https://github.com/xerobi/idgen/issues"
+  },
+  "keywords": [
+    "id",
+    "nanoid",
+    "uuid",
+    "uuidv7",
+    "identifier",
+    "unique-id",
+    "xerobi"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "clean": "rm -rf dist",
+    "build": "bun run clean && bun build ./src/index.ts --outdir dist --target node --format esm --packages external && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "prepublishOnly": "bun run typecheck && bun run test && bun run build"
+  },
+  "dependencies": {
+    "nanoid": "^5.1.5",
+    "uuid": "^14.0.3"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.9.0"
+  }
+}
