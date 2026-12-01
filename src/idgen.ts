@@ -12,6 +12,7 @@ export const DEFAULT_SEPARATOR = "_";
 /**
  * Default prefix for each kind of ID.
  * Prefixes are short, lowercase and unique so an ID is recognizable on sight.
+ * Use an empty string "" for kinds that should have no prefix.
  */
 export const DEFAULT_PREFIXES = {
   // Identity and tenancy
@@ -103,16 +104,19 @@ export class IdGenerator<P extends Prefixes = typeof DEFAULT_PREFIXES> {
     if (!Number.isInteger(length) || length < 1) {
       throw new RangeError("length must be a positive integer.");
     }
+
     const seenPrefixes = new Map<string, string>();
     for (const [kind, prefix] of Object.entries(prefixes)) {
-      if (prefix.length === 0) {
-        throw new RangeError(`prefix for "${kind}" must not be empty.`);
+      // Empty prefixes are allowed (for prefix-less IDs)
+      if (prefix.length > 0) {
+        const existing = seenPrefixes.get(prefix);
+        if (existing !== undefined) {
+          throw new RangeError(
+            `prefix "${prefix}" is used by both "${existing}" and "${kind}".`,
+          );
+        }
+        seenPrefixes.set(prefix, kind);
       }
-      const existing = seenPrefixes.get(prefix);
-      if (existing !== undefined) {
-        throw new RangeError(`prefix "${prefix}" is used by both "${existing}" and "${kind}".`);
-      }
-      seenPrefixes.set(prefix, kind);
     }
 
     this.alphabet = alphabet;
@@ -128,6 +132,14 @@ export class IdGenerator<P extends Prefixes = typeof DEFAULT_PREFIXES> {
     return `${this.#head(kind)}${this.#random()}` as Id<P, K>;
   }
 
+  /**
+   * Generate a pure random ID with no prefix and no separator.
+   * Equivalent to using a kind whose prefix is "".
+   */
+  generateRandom(): string {
+    return this.#random();
+  }
+
   /** Check that a value is a well-formed ID of the given kind. */
   is<K extends keyof P & string>(kind: K, value: unknown): value is Id<P, K> {
     if (typeof value !== "string") return false;
@@ -141,11 +153,27 @@ export class IdGenerator<P extends Prefixes = typeof DEFAULT_PREFIXES> {
     return true;
   }
 
+  /**
+   * Check whether a value is a well-formed random (prefix-less) ID.
+   */
+  isRandom(value: unknown): value is string {
+    if (typeof value !== "string") return false;
+    if (value.length !== this.length) return false;
+    for (const ch of value) {
+      if (!this.#alphabetSet.has(ch)) return false;
+    }
+    return true;
+  }
+
   #head(kind: keyof P & string): string {
     const prefix = this.prefixes[kind];
     if (prefix === undefined) {
-      throw new RangeError(`Unknown id kind "${kind}".`);
+      throw new RangeError(`Unknown id kind "${String(kind)}".`);
     }
+
+    // No prefix → no separator either
+    if (prefix === "") return "";
+
     return `${prefix}${this.separator}`;
   }
 }

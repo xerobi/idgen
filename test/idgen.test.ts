@@ -78,6 +78,51 @@ describe("is", () => {
   });
 });
 
+describe("prefix-less IDs", () => {
+  test("generateRandom returns pure random id", () => {
+    const id = idgen.generateRandom();
+    expect(id).toMatch(randomPart(DEFAULT_LENGTH));
+    expect(id.includes("_")).toBe(false);
+  });
+
+  test("generateRandom ids are unique", () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 10_000; i++) seen.add(idgen.generateRandom());
+    expect(seen.size).toBe(10_000);
+  });
+
+  test("isRandom accepts valid random ids", () => {
+    expect(idgen.isRandom(idgen.generateRandom())).toBe(true);
+  });
+
+  test("isRandom rejects prefixed ids and invalid values", () => {
+    expect(idgen.isRandom(idgen.generate("file"))).toBe(false);
+    expect(idgen.isRandom("a".repeat(31))).toBe(false);
+    expect(idgen.isRandom("a".repeat(33))).toBe(false);
+    expect(idgen.isRandom("0".repeat(32))).toBe(false);
+    expect(idgen.isRandom(123)).toBe(false);
+    expect(idgen.isRandom(null)).toBe(false);
+  });
+
+  test("empty prefix works", () => {
+    const gen = new IdGenerator({
+      prefixes: { raw: "", file: "f" },
+      separator: "_",
+    });
+
+    const id = gen.generate("raw");
+    expect(id).toMatch(randomPart(DEFAULT_LENGTH));
+    expect(id.includes("_")).toBe(false);
+    expect(gen.is("raw", id)).toBe(true);
+    expect(gen.is("file", id)).toBe(false);
+
+    // still works for prefixed kinds
+    const fileId = gen.generate("file");
+    expect(fileId.startsWith("f_")).toBe(true);
+    expect(gen.is("file", fileId)).toBe(true);
+  });
+});
+
 describe("configuration", () => {
   test("custom prefixes, length, alphabet and separator", () => {
     const gen = new IdGenerator({
@@ -103,14 +148,19 @@ describe("configuration", () => {
 
   test("partial options keep other defaults", () => {
     const gen = new IdGenerator({ length: 10 });
-    expect(gen.generate("file")).toMatch(new RegExp(`^f_[${DEFAULT_ALPHABET}]{10}$`));
+    expect(gen.generate("file")).toMatch(
+      new RegExp(`^f_[${DEFAULT_ALPHABET}]{10}$`),
+    );
   });
 
   test("rejects invalid options", () => {
     expect(() => new IdGenerator({ length: 0 })).toThrow(RangeError);
     expect(() => new IdGenerator({ alphabet: "a" })).toThrow(RangeError);
     expect(() => new IdGenerator({ alphabet: "aab" })).toThrow(RangeError);
-    expect(() => new IdGenerator({ prefixes: { x: "" } })).toThrow(RangeError);
-    expect(() => new IdGenerator({ prefixes: { a: "x", b: "x" } })).toThrow(RangeError);
+    // empty prefix is now allowed
+    expect(() => new IdGenerator({ prefixes: { x: "" } })).not.toThrow();
+    expect(() => new IdGenerator({ prefixes: { a: "x", b: "x" } })).toThrow(
+      RangeError,
+    );
   });
 });

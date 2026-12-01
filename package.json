@@ -53,11 +53,11 @@
     "prepublishOnly": "bun run typecheck && bun run test && bun run build"
   },
   "dependencies": {
-    "nanoid": "^5.1.5",
+    "nanoid": "^6.0.2",
     "uuid": "^14.0.3"
   },
   "devDependencies": {
-    "@types/bun": "latest",
-    "typescript": "^5.9.0"
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
   }
 }
