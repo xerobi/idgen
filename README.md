@@ -149,5 +149,10 @@ bun run build
    git push --follow-tags
    ```
 
-3. Create a GitHub Release from the new tag (`v0.1.0`, etc.).  
-   The `Publish` workflow will then publish the package to npm using trusted publishing (OIDC) with provenance.
+3. Create the GitHub Release:
+   ```sh
+   gh release create v0.1.1 --generate-notes
+   ```
+   (replace `v0.1.1` with the actual version)
+
+4. The `Publish` workflow will then publish the package to npm using trusted publishing (OIDC) with provenance.
