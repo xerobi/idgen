@@ -40,10 +40,11 @@
   "engines": {
     "node": ">=18"
   },
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
-  },
+"publishConfig": {
+  "access": "public",
+  "provenance": true,
+  "registry": "https://registry.npmjs.org/"
+},
   "scripts": {
     "clean": "rm -rf dist",
     "build": "bun run clean && bun build ./src/index.ts --outdir dist --target node --format esm --packages external && tsc -p tsconfig.build.json",
