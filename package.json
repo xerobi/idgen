@@ -1,6 +1,6 @@
 {
   "name": "@xerobi/idgen",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Configurable prefixed random ID and UUID generation for Xerobi projects.",
   "license": "MIT",
   "type": "module",
