@@ -59,6 +59,39 @@ describe("DEFAULT_PREFIXES", () => {
   });
 });
 
+describe("raw ids (no prefix)", () => {
+  test("generate() has no prefix", () => {
+    const id = idgen.generate();
+    expect(id).toMatch(randomPart(DEFAULT_LENGTH));
+    expect(id.includes("_")).toBe(false);
+  });
+
+  test("raw ids are unique", () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 10_000; i++) seen.add(idgen.generate());
+    expect(seen.size).toBe(10_000);
+  });
+
+  test("is(value) validates raw ids", () => {
+    expect(idgen.is(idgen.generate())).toBe(true);
+    expect(idgen.is(idgen.generate("file"))).toBe(false);
+    expect(idgen.is("a".repeat(31))).toBe(false);
+    expect(idgen.is("0".repeat(32))).toBe(false);
+    expect(idgen.is(123)).toBe(false);
+  });
+
+  test("respects configured length and alphabet", () => {
+    const gen = new IdGenerator({ length: 8, alphabet: "abc123" });
+    expect(gen.generate()).toMatch(randomPart(8, "abc123"));
+    expect(gen.is(gen.generate())).toBe(true);
+  });
+
+  test("works with an empty prefix map", () => {
+    const gen = new IdGenerator({ prefixes: {} });
+    expect(gen.is(gen.generate())).toBe(true);
+  });
+});
+
 describe("is", () => {
   test("accepts valid ids", () => {
     expect(idgen.is("file", idgen.generate("file"))).toBe(true);
@@ -75,51 +108,6 @@ describe("is", () => {
     expect(idgen.is("file", `F_${"a".repeat(32)}`)).toBe(false);
     expect(idgen.is("file", 123)).toBe(false);
     expect(idgen.is("file", null)).toBe(false);
-  });
-});
-
-describe("prefix-less IDs", () => {
-  test("generateRandom returns pure random id", () => {
-    const id = idgen.generateRandom();
-    expect(id).toMatch(randomPart(DEFAULT_LENGTH));
-    expect(id.includes("_")).toBe(false);
-  });
-
-  test("generateRandom ids are unique", () => {
-    const seen = new Set<string>();
-    for (let i = 0; i < 10_000; i++) seen.add(idgen.generateRandom());
-    expect(seen.size).toBe(10_000);
-  });
-
-  test("isRandom accepts valid random ids", () => {
-    expect(idgen.isRandom(idgen.generateRandom())).toBe(true);
-  });
-
-  test("isRandom rejects prefixed ids and invalid values", () => {
-    expect(idgen.isRandom(idgen.generate("file"))).toBe(false);
-    expect(idgen.isRandom("a".repeat(31))).toBe(false);
-    expect(idgen.isRandom("a".repeat(33))).toBe(false);
-    expect(idgen.isRandom("0".repeat(32))).toBe(false);
-    expect(idgen.isRandom(123)).toBe(false);
-    expect(idgen.isRandom(null)).toBe(false);
-  });
-
-  test("empty prefix works", () => {
-    const gen = new IdGenerator({
-      prefixes: { raw: "", file: "f" },
-      separator: "_",
-    });
-
-    const id = gen.generate("raw");
-    expect(id).toMatch(randomPart(DEFAULT_LENGTH));
-    expect(id.includes("_")).toBe(false);
-    expect(gen.is("raw", id)).toBe(true);
-    expect(gen.is("file", id)).toBe(false);
-
-    // still works for prefixed kinds
-    const fileId = gen.generate("file");
-    expect(fileId.startsWith("f_")).toBe(true);
-    expect(gen.is("file", fileId)).toBe(true);
   });
 });
 
@@ -148,19 +136,14 @@ describe("configuration", () => {
 
   test("partial options keep other defaults", () => {
     const gen = new IdGenerator({ length: 10 });
-    expect(gen.generate("file")).toMatch(
-      new RegExp(`^f_[${DEFAULT_ALPHABET}]{10}$`),
-    );
+    expect(gen.generate("file")).toMatch(new RegExp(`^f_[${DEFAULT_ALPHABET}]{10}$`));
   });
 
   test("rejects invalid options", () => {
     expect(() => new IdGenerator({ length: 0 })).toThrow(RangeError);
     expect(() => new IdGenerator({ alphabet: "a" })).toThrow(RangeError);
     expect(() => new IdGenerator({ alphabet: "aab" })).toThrow(RangeError);
-    // empty prefix is now allowed
-    expect(() => new IdGenerator({ prefixes: { x: "" } })).not.toThrow();
-    expect(() => new IdGenerator({ prefixes: { a: "x", b: "x" } })).toThrow(
-      RangeError,
-    );
+    expect(() => new IdGenerator({ prefixes: { x: "" } })).toThrow(RangeError);
+    expect(() => new IdGenerator({ prefixes: { a: "x", b: "x" } })).toThrow(RangeError);
   });
 });

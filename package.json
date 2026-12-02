@@ -1,6 +1,6 @@
 {
   "name": "@xerobi/idgen",
-  "version": "0.2.0",
+  "version": "0.1.0",
   "description": "Configurable prefixed random ID and UUID generation for Xerobi projects.",
   "license": "MIT",
   "type": "module",
@@ -42,8 +42,7 @@
   },
   "publishConfig": {
     "access": "public",
-    "provenance": true,
-    "registry": "https://registry.npmjs.org/"
+    "provenance": true
   },
   "scripts": {
     "clean": "rm -rf dist",
@@ -53,11 +52,11 @@
     "prepublishOnly": "bun run typecheck && bun run test && bun run build"
   },
   "dependencies": {
-    "nanoid": "^6.0.2",
+    "nanoid": "^5.1.5",
     "uuid": "^14.0.3"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
-    "typescript": "^7.0.2"
+    "@types/bun": "latest",
+    "typescript": "^5.9.0"
   }
 }
