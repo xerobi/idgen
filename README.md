@@ -147,7 +147,7 @@ bun run build
 
 3. Create the GitHub Release:
    ```sh
-   gh release create v0.1.1 --generate-notes
+   gh release create v0.3.0 --generate-notes
    ```
    (replace `v0.1.1` with the actual version)
 
