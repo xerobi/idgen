@@ -41,24 +41,34 @@ export const UUID_NAMESPACES = {
   X500: "6ba7b814-9dad-11d1-80b4-00c04fd430c8",
 } as const satisfies Record<string, Uuid>;
 
-export interface UuidGeneratorOptions {
+/** A UUID as returned by a generator: canonical, or 32 hex characters without hyphens. */
+export type UuidOutput<H extends boolean> = H extends false ? string : Uuid;
+
+export interface UuidGeneratorOptions<H extends boolean = boolean> {
   /** Version used by `generate()`. Default: 7 (time-ordered, index friendly). */
   version?: UuidGenerateVersion;
+  /** Whether returned UUIDs contain hyphens. Default: true. */
+  hyphens?: H;
 }
 
-export class UuidGenerator {
-  readonly version: UuidGenerateVersion;
+const addHyphens = (hex: string): string =>
+  hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 
-  constructor(options: UuidGeneratorOptions = {}) {
+export class UuidGenerator<H extends boolean = true> {
+  readonly version: UuidGenerateVersion;
+  readonly hyphens: boolean;
+
+  constructor(options: UuidGeneratorOptions<H> = {}) {
     const selected = options.version ?? 7;
     if (selected !== 1 && selected !== 4 && selected !== 6 && selected !== 7) {
       throw new RangeError("version must be 1, 4, 6 or 7 for generate().");
     }
     this.version = selected;
+    this.hyphens = options.hyphens ?? true;
   }
 
   /** Generate a UUID using the configured default version. */
-  generate(): Uuid {
+  generate(): UuidOutput<H> {
     switch (this.version) {
       case 1:
         return this.v1();
@@ -72,64 +82,95 @@ export class UuidGenerator {
   }
 
   /** Version 1: timestamp and node based. */
-  v1(options?: Version1Options): Uuid {
-    return v1(options) as Uuid;
+  v1(options?: Version1Options): UuidOutput<H> {
+    return this.#format(v1(options));
   }
 
   /** Version 3: name based, MD5. Deterministic for the same name and namespace. */
-  v3(name: string | Uint8Array, namespace: Uuid | Uint8Array): Uuid {
-    return v3(name, namespace) as Uuid;
+  v3(name: string | Uint8Array, namespace: Uuid | UuidOutput<H> | Uint8Array): UuidOutput<H> {
+    const ns = typeof namespace === "string" ? this.#canonical(namespace) : namespace;
+    return this.#format(v3(name, ns));
   }
 
   /** Version 4: random. */
-  v4(options?: Version4Options): Uuid {
-    return v4(options) as Uuid;
+  v4(options?: Version4Options): UuidOutput<H> {
+    return this.#format(v4(options));
   }
 
   /** Version 5: name based, SHA-1. Deterministic for the same name and namespace. */
-  v5(name: string | Uint8Array, namespace: Uuid | Uint8Array): Uuid {
-    return v5(name, namespace) as Uuid;
+  v5(name: string | Uint8Array, namespace: Uuid | UuidOutput<H> | Uint8Array): UuidOutput<H> {
+    const ns = typeof namespace === "string" ? this.#canonical(namespace) : namespace;
+    return this.#format(v5(name, ns));
   }
 
   /** Version 6: reordered timestamp, sortable v1. */
-  v6(options?: Version6Options): Uuid {
-    return v6(options) as Uuid;
+  v6(options?: Version6Options): UuidOutput<H> {
+    return this.#format(v6(options));
   }
 
   /** Version 7: Unix-epoch timestamp plus random, sortable. */
-  v7(options?: Version7Options): Uuid {
-    return v7(options) as Uuid;
+  v7(options?: Version7Options): UuidOutput<H> {
+    return this.#format(v7(options));
   }
 
   /** Convert a v1 UUID to the equivalent v6 UUID. */
-  v1ToV6(uuid: Uuid): Uuid {
-    return v1ToV6(uuid) as Uuid;
+  v1ToV6(uuid: UuidOutput<H>): UuidOutput<H> {
+    return this.#format(v1ToV6(this.#canonical(uuid)));
   }
 
   /** Convert a v6 UUID to the equivalent v1 UUID. */
-  v6ToV1(uuid: Uuid): Uuid {
-    return v6ToV1(uuid) as Uuid;
+  v6ToV1(uuid: UuidOutput<H>): UuidOutput<H> {
+    return this.#format(v6ToV1(this.#canonical(uuid)));
   }
 
   /** Check that a value is a valid UUID, optionally of a specific version. */
-  is(value: unknown, uuidVersion?: UuidVersion): value is Uuid {
-    if (!validate(value)) return false;
-    return uuidVersion === undefined || version(value as string) === uuidVersion;
+  is(value: unknown, uuidVersion?: UuidVersion): value is UuidOutput<H> {
+    let candidate = value;
+    if (!this.hyphens) {
+      if (typeof value !== "string" || value.length !== 32) return false;
+      candidate = this.#canonical(value);
+    }
+    if (!validate(candidate)) return false;
+    return uuidVersion === undefined || version(candidate as string) === uuidVersion;
   }
 
   /** Read the version field of a UUID. Throws a TypeError if invalid. */
   versionOf(uuid: string): number {
-    return version(uuid);
+    return version(this.#canonical(uuid));
+  }
+
+  /** Remove the hyphens, giving 32 hex characters. Throws a TypeError if invalid. */
+  strip(uuid: string): string {
+    const canonical = this.#canonical(uuid);
+    if (!validate(canonical)) throw new TypeError("Invalid UUID");
+    return canonical.replaceAll("-", "");
+  }
+
+  /** Restore the hyphens to 32 hex characters. Throws a TypeError if invalid. */
+  hyphenate(hex: string): Uuid {
+    const uuid = addHyphens(hex);
+    if (hex.length !== 32 || !validate(uuid)) throw new TypeError("Invalid UUID hex");
+    return uuid as Uuid;
   }
 
   /** Convert a UUID string to its 16 bytes. Throws a TypeError if invalid. */
   toBytes(uuid: string): Uint8Array {
-    return parse(uuid);
+    return parse(this.#canonical(uuid));
   }
 
   /** Convert 16 bytes to a UUID string. */
-  fromBytes(bytes: Uint8Array): Uuid {
-    return stringify(bytes) as Uuid;
+  fromBytes(bytes: Uint8Array): UuidOutput<H> {
+    return this.#format(stringify(bytes));
+  }
+
+  /** Apply the configured output format to a canonical UUID. */
+  #format(uuid: string): UuidOutput<H> {
+    return (this.hyphens ? uuid : uuid.replaceAll("-", "")) as UuidOutput<H>;
+  }
+
+  /** Without hyphens, input may be in either form; the `uuid` package needs hyphens. */
+  #canonical(uuid: string): string {
+    return !this.hyphens && uuid.length === 32 ? addHyphens(uuid) : uuid;
   }
 }
 

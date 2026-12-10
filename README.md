@@ -89,6 +89,8 @@ uuidgen.v6ToV1(id);
 uuidgen.is(value);                               // type guard, any version
 uuidgen.is(value, 4);                            // type guard, specific version
 uuidgen.versionOf(id);
+uuidgen.strip(id);                               // remove hyphens: 32 hex characters
+uuidgen.hyphenate(hex);                          // restore hyphens: 8-4-4-4-12
 uuidgen.toBytes(id);                             // 16 bytes
 uuidgen.fromBytes(bytes);
 ```
@@ -99,6 +101,26 @@ Change the version used by `generate()`:
 const gen = new UuidGenerator({ version: 4 }); // 1, 4, 6 or 7
 gen.generate();
 ```
+
+### Without hyphens
+
+Set `hyphens: false` to get 32 hex characters instead of the 8-4-4-4-12 form. The default is `true`.
+
+```ts
+const compact = new UuidGenerator({ hyphens: false });
+
+compact.generate();   // 32 hex characters, v7
+compact.v4();         // 32 hex characters
+compact.is(value);    // accepts only the 32-character form
+```
+
+- The option applies to every UUID the generator returns, including `v1ToV6`, `v6ToV1` and `fromBytes`.
+- Its `versionOf`, `toBytes`, `strip`, `v1ToV6`, `v6ToV1` and the `v3`/`v5` namespace accept either form.
+- `hyphenate()` always returns the hyphenated form.
+- Returned values are typed as `string` rather than `Uuid`.
+- The `UUID_NIL`, `UUID_MAX` and `UUID_NAMESPACES` constants stay hyphenated.
+
+To convert a single value, use `strip()` and `hyphenate()` on any generator.
 
 `UUID_NIL`, `UUID_MAX` and `UUID_NAMESPACES` (`DNS`, `URL`, `OID`, `X500`) are exported as constants. Versions 2 and 8 are not provided by the `uuid` package and are not supported.
 

@@ -89,6 +89,30 @@ describe("helpers", () => {
     expect(uuidgen.is(uuidgen.v4(), 7)).toBe(false);
   });
 
+  test("strip and hyphenate round trip", () => {
+    for (const id of [uuidgen.v4(), uuidgen.v7(), UUID_NIL, UUID_MAX]) {
+      const hex = uuidgen.strip(id);
+      expect(hex).toMatch(/^[0-9a-f]{32}$/);
+      expect(uuidgen.hyphenate(hex)).toBe(id);
+    }
+  });
+
+  test("strip and hyphenate preserve case", () => {
+    const id = "886313E1-3B8A-5372-9B90-0C9AEE199E5D";
+    expect(uuidgen.hyphenate(uuidgen.strip(id))).toBe(id);
+  });
+
+  test("strip and hyphenate reject invalid input", () => {
+    const id = uuidgen.v4();
+    const hex = id.replaceAll("-", "");
+    for (const bad of ["", "nope", hex]) {
+      expect(() => uuidgen.strip(bad)).toThrow(TypeError);
+    }
+    for (const bad of ["", id, hex.slice(1), `${hex}0`, `g${hex.slice(1)}`]) {
+      expect(() => uuidgen.hyphenate(bad)).toThrow(TypeError);
+    }
+  });
+
   test("bytes round trip", () => {
     const id = uuidgen.v4();
     const bytes = uuidgen.toBytes(id);
@@ -100,5 +124,49 @@ describe("helpers", () => {
     for (const ns of Object.values(UUID_NAMESPACES)) {
       expect(uuidgen.is(ns)).toBe(true);
     }
+  });
+});
+
+describe("hyphens: false", () => {
+  const gen = new UuidGenerator({ hyphens: false });
+  const hex = /^[0-9a-f]{32}$/;
+
+  test("every UUID output has no hyphens", () => {
+    const ids = [
+      gen.generate(),
+      gen.v1(),
+      gen.v3("a", UUID_NAMESPACES.DNS),
+      gen.v4(),
+      gen.v5("a", UUID_NAMESPACES.DNS),
+      gen.v6(),
+      gen.v7(),
+      gen.v1ToV6(gen.v1()),
+      gen.v6ToV1(gen.v6()),
+      gen.fromBytes(gen.toBytes(gen.v4())),
+    ];
+    for (const id of ids) expect(id).toMatch(hex);
+  });
+
+  test("accepts its own output", () => {
+    const id = gen.v4();
+    expect(gen.is(id, 4)).toBe(true);
+    expect(gen.is(id, 7)).toBe(false);
+    expect(gen.versionOf(id)).toBe(4);
+    expect(gen.strip(id)).toBe(id);
+    expect(gen.fromBytes(gen.toBytes(id))).toBe(id);
+    const v1 = gen.v1();
+    expect(gen.v6ToV1(gen.v1ToV6(v1))).toBe(v1);
+  });
+
+  test("is rejects the hyphenated form and junk", () => {
+    expect(gen.is(uuidgen.v4())).toBe(false);
+    expect(gen.is("g".repeat(32))).toBe(false);
+    expect(gen.is(42)).toBe(false);
+  });
+
+  test("namespace may be given in either form", () => {
+    const expected = uuidgen.strip(uuidgen.v5("a", UUID_NAMESPACES.DNS));
+    expect(gen.v5("a", UUID_NAMESPACES.DNS)).toBe(expected);
+    expect(gen.v5("a", gen.strip(UUID_NAMESPACES.DNS))).toBe(expected);
   });
 });

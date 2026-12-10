@@ -21,5 +21,6 @@ export type {
   Uuid,
   UuidGenerateVersion,
   UuidGeneratorOptions,
+  UuidOutput,
   UuidVersion,
 } from "./uuid.js";
