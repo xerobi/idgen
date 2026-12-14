@@ -6,7 +6,8 @@ on:
 
 permissions:
   contents: read
-  id-token: write # required for npm trusted publishing (OIDC)
+  id-token: write # required for npm and GitHub Packages trusted publishing (OIDC)
+  packages: write # required for GitHub Packages
 
 jobs:
   publish:
@@ -40,3 +41,15 @@ jobs:
 
       - name: Publish to npm
         run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish to GitHub Packages
+        run: |
+          # Configure npm to use GitHub Packages registry
+          npm config set //npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}
+          npm config set @xerobi:registry=https://npm.pkg.github.com
+          # Publish to GitHub Packages
+          npm publish --registry=https://npm.pkg.github.com --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

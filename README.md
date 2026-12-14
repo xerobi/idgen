@@ -149,6 +149,28 @@ bun run build
    ```sh
    gh release create v0.3.0 --generate-notes
    ```
-   (replace `v0.1.1` with the actual version)
+   (replace `v0.3.0` with the actual version)
 
-4. The `Publish` workflow will then publish the package to npm using trusted publishing (OIDC) with provenance.
+4. The `Publish` workflow will then publish the package to both:
+   - **npm** using trusted publishing (OIDC) with provenance
+   - **GitHub Packages** using the GitHub Packages registry
+
+### GitHub Packages Setup
+
+To use the package from GitHub Packages, configure npm:
+
+```sh
+npm config set @xerobi:registry=https://npm.pkg.github.com
+```
+
+And authenticate with a GitHub personal access token (with `read:packages` scope):
+
+```sh
+npm config set //npm.pkg.github.com/:_authToken=YOUR_GITHUB_TOKEN
+```
+
+Then install:
+
+```sh
+npm install @xerobi/idgen
+```
