@@ -383,21 +383,24 @@ export class OTPGenerator {
   }
 
   private getKey(): Promise<CryptoKey> {
-    if (!this.keyPromise) {
-      this.keyPromise = globalThis.crypto.subtle
-        .importKey(
-          "raw",
-          encoder.encode(this.salt),
-          { name: "HMAC", hash: "SHA-256" },
-          false,
-          ["sign"],
-        )
-        .catch((error) => {
-          this.keyPromise = null;
-          throw error;
-        });
+    let promise = this.keyPromise;
+
+    if (!promise) {
+      promise = globalThis.crypto.subtle.importKey(
+        "raw",
+        encoder.encode(this.salt),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"],
+      );
+      this.keyPromise = promise;
+      // Do not cache a failed import.
+      promise.catch(() => {
+        if (this.keyPromise === promise) this.keyPromise = null;
+      });
     }
-    return this.keyPromise;
+
+    return promise;
   }
 
   private async hash(code: string): Promise<string> {
