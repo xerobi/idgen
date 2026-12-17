@@ -24,3 +24,21 @@ export type {
   UuidOutput,
   UuidVersion,
 } from "./uuid.js";
+
+export {
+  createOTPGenerator,
+  MemoryStorage,
+  OTP_CHARSETS,
+  OTP_DEFAULTS,
+  OTP_MAX_LENGTH,
+  OTPGenerator,
+} from "./otp.js";
+
+export type {
+  OTPAlgorithm,
+  OTPGeneratorConfig,
+  OTPOptions,
+  OTPRecord,
+  StorageAdapter,
+  VerifyResult,
+} from "./otp.js";
