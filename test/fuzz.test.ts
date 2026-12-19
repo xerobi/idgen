@@ -11,6 +11,7 @@ import { CuidGenerator, CUID_MAX_LENGTH, CUID_MIN_LENGTH, cuidHash, isCuid } fro
 import { IdGenerator } from "../src/idgen.js";
 import { OTPGenerator } from "../src/otp.js";
 import { customAlphabet } from "../src/random.js";
+import { md5, sha1 } from "../src/hash.js";
 import { sha3_512 } from "../src/sha3.js";
 import {
   isSnowflake,
@@ -20,6 +21,7 @@ import {
 } from "../src/snowflake.js";
 import { createULIDGenerator, isULID, ULID_ALPHABET, ULID_MAX_TIME } from "../src/ulid.js";
 import { UuidGenerator } from "../src/uuid.js";
+import * as core from "../src/uuid-core.js";
 import { createHash } from "node:crypto";
 
 const numRuns = Number(process.env.FUZZ_RUNS ?? 500);
@@ -383,6 +385,201 @@ describe("fuzz: UUID", () => {
       const g = new UuidGenerator({ version });
       for (let i = 0; i < 50; i++) expect(g.is(g.generate(), version)).toBe(true);
     }
+  });
+});
+
+/** A private copy of uuid-core, so its shared v1/v6/v7 state cannot leak into other tests. */
+let coreInstance = 0;
+const freshCore = async () => (await import(`../src/uuid-core.ts?fuzz=${++coreInstance}`)) as typeof import("../src/uuid-core.js");
+
+describe("fuzz: UUID primitives", () => {
+  const bytes16 = fc.uint8Array({ minLength: 16, maxLength: 16 });
+  const longBytes = fc.uint8Array({ minLength: 16, maxLength: 40 });
+  /** Any time every version can hold: Unix epoch up to the v1/v6 limit (year 5236). */
+  const V1_MAX = Math.floor(2 ** 60 / 10000) - 12219292800000;
+  const msecs = fc.integer({ min: 0, max: V1_MAX });
+
+  test("MD5 and SHA-1 match node:crypto for arbitrary bytes", () => {
+    fc.assert(
+      fc.property(fc.uint8Array({ maxLength: 700 }), (data) => {
+        expect(Buffer.from(md5(data)).equals(createHash("md5").update(data).digest())).toBe(true);
+        expect(Buffer.from(sha1(data)).equals(createHash("sha1").update(data).digest())).toBe(true);
+      }),
+      params,
+    );
+  });
+
+  test("v3 and v5 equal an independent construction built on node:crypto", () => {
+    fc.assert(
+      fc.property(fc.uint8Array({ maxLength: 200 }), bytes16, (name, ns) => {
+        for (const [ver, algo, fn] of [[3, "md5", core.v3], [5, "sha1", core.v5]] as const) {
+          const digest = createHash(algo).update(ns).update(name).digest().subarray(0, 16);
+          digest[6] = (digest[6]! & 0x0f) | (ver << 4);
+          digest[8] = (digest[8]! & 0x3f) | 0x80;
+          expect(fn(name, ns)).toBe(core.stringify(digest));
+        }
+      }),
+      params,
+    );
+  });
+
+  test("string names hash their UTF-8 bytes; lone surrogates are refused", () => {
+    fc.assert(
+      fc.property(fc.string({ unit: "binary" }), (name) => {
+        const wellFormed = !/[\ud800-\udfff]/.test(name.replace(/[\ud800-\udbff][\udc00-\udfff]/g, ""));
+        if (wellFormed) {
+          expect(core.v5(name, core.NIL)).toBe(core.v5(new TextEncoder().encode(name), core.NIL));
+        } else {
+          expect(() => core.v5(name, core.NIL)).toThrow(TypeError);
+        }
+      }),
+      params,
+    );
+  });
+
+  test("every generated UUID validates with the right version", () => {
+    fc.assert(
+      fc.property(longBytes, msecs, fc.integer({ min: 0, max: 9999 }), fc.integer({ min: 0, max: 0x3fff }), fc.uint8Array({ minLength: 6, maxLength: 6 }), fc.integer({ min: 0, max: 2 ** 32 - 1 }), (random, ms, nsecs, clockseq, node, seq) => {
+        const checks: [string, number][] = [
+          [core.v1({ random, msecs: ms, nsecs, clockseq, node }), 1],
+          [core.v6({ random, msecs: ms, nsecs, clockseq, node }), 6],
+          [core.v7({ random, msecs: ms, seq }), 7],
+          [core.v4({ random }), 4],
+        ];
+        for (const [id, ver] of checks) {
+          expect(core.validate(id)).toBe(true);
+          expect(core.version(id)).toBe(ver);
+        }
+      }),
+      params,
+    );
+  });
+
+  test("v1 <-> v6 conversion is lossless in both directions", () => {
+    fc.assert(
+      fc.property(longBytes, msecs, fc.integer({ min: 0, max: 9999 }), fc.integer({ min: 0, max: 0x3fff }), fc.uint8Array({ minLength: 6, maxLength: 6 }), (random, ms, nsecs, clockseq, node) => {
+        const opts = { random, msecs: ms, nsecs, clockseq, node };
+        const one = core.v1(opts);
+        const six = core.v6(opts);
+        expect(core.v1ToV6(one)).toBe(six);
+        expect(core.v6ToV1(six)).toBe(one);
+        expect(core.v6ToV1(core.v1ToV6(one))).toBe(one);
+      }),
+      params,
+    );
+  });
+
+  test("v6 and v7 sort by time", () => {
+    fc.assert(
+      fc.property(msecs, msecs, longBytes, (t1, t2, random) => {
+        fc.pre(t1 < t2);
+        expect(core.v6({ random, msecs: t1 }) < core.v6({ random, msecs: t2 })).toBe(true);
+        expect(core.v7({ random, msecs: t1 }) < core.v7({ random, msecs: t2 })).toBe(true);
+      }),
+      params,
+    );
+  });
+
+  test("v7 embeds the timestamp in its first 48 bits", () => {
+    fc.assert(
+      fc.property(msecs, longBytes, (ms, random) => {
+        expect(parseInt(core.v7({ random, msecs: ms }).replace("-", "").slice(0, 12), 16)).toBe(ms);
+      }),
+      params,
+    );
+  });
+
+  test("shared-state generators never repeat under an arbitrary clock", async () => {
+    const realNow = Date.now;
+    const g = await freshCore();
+    try {
+      fc.assert(
+        fc.property(fc.array(fc.integer({ min: -50, max: 50 }), { minLength: 1, maxLength: 300 }), (steps) => {
+          let t = 1_700_000_000_000;
+          let step = 0;
+          Date.now = () => (t += steps[step++ % steps.length]!);
+          const seen = new Set<string>();
+          for (let i = 0; i < 300; i++) {
+            for (const id of [g.v1(), g.v6(), g.v7()]) {
+              expect(seen.has(id)).toBe(false);
+              seen.add(id);
+            }
+          }
+        }),
+        { ...params, numRuns: Math.min(numRuns, 200) },
+      );
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  test("v7 from the shared state is strictly increasing even when the clock is not", async () => {
+    const realNow = Date.now;
+    const g = await freshCore();
+    try {
+      fc.assert(
+        fc.property(fc.array(fc.integer({ min: -1000, max: 1000 }), { minLength: 2, maxLength: 200 }), (jumps) => {
+          let t = 1_700_000_000_000;
+          let i = 0;
+          Date.now = () => (t += jumps[i++ % jumps.length]!);
+          let prev = "";
+          for (let n = 0; n < 200; n++) {
+            const id = g.v7();
+            expect(id > prev).toBe(true);
+            prev = id;
+          }
+        }),
+        { ...params, numRuns: Math.min(numRuns, 200) },
+      );
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  test("validate/version/parse never throw anything but TypeError, and agree with each other", () => {
+    fc.assert(
+      fc.property(anyString, (s) => {
+        if (core.validate(s)) {
+          expect(core.stringify(core.parse(s))).toBe(s.toLowerCase());
+          expect(core.version(s)).toBe(parseInt(s[14]!, 16));
+        } else {
+          expect(() => core.parse(s)).toThrow(TypeError);
+          expect(() => core.version(s)).toThrow(TypeError);
+        }
+      }),
+      params,
+    );
+  });
+
+  test("times outside the representable range throw instead of wrapping around", () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(fc.integer({ min: V1_MAX + 1, max: Number.MAX_SAFE_INTEGER }), fc.integer({ min: -Number.MAX_SAFE_INTEGER, max: -12219292800001 })),
+        (ms) => {
+          expect(() => core.v1({ msecs: ms })).toThrow(RangeError);
+          expect(() => core.v6({ msecs: ms })).toThrow(RangeError);
+        },
+      ),
+      params,
+    );
+    fc.assert(
+      fc.property(fc.oneof(fc.integer({ min: 2 ** 48, max: Number.MAX_SAFE_INTEGER }), fc.integer({ min: -Number.MAX_SAFE_INTEGER, max: -1 })), (ms) => {
+        expect(() => core.v7({ msecs: ms })).toThrow(RangeError);
+      }),
+      params,
+    );
+  });
+
+  test("random input shorter than 16 bytes is always rejected", () => {
+    fc.assert(
+      fc.property(fc.uint8Array({ maxLength: 15 }), (random) => {
+        expect(() => core.v1({ random })).toThrow("Random bytes length must be >= 16");
+        expect(() => core.v4({ random })).toThrow("Random bytes length must be >= 16");
+        expect(() => core.v6({ random })).toThrow("Random bytes length must be >= 16");
+        expect(() => core.v7({ random })).toThrow("Random bytes length must be >= 16");
+      }),
+      params,
+    );
   });
 });
 

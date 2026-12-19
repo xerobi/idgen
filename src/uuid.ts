@@ -13,13 +13,10 @@ import {
   v7,
   validate,
   version,
-} from "uuid";
-import type {
-  Version1Options,
-  Version4Options,
-  Version6Options,
-  Version7Options,
-} from "uuid";
+} from "./uuid-core.js";
+import type { Version1Options, Version4Options, Version6Options, Version7Options } from "./uuid-core.js";
+
+export type { Version1Options, Version4Options, Version6Options, Version7Options };
 
 /** A UUID in canonical 8-4-4-4-12 string form. */
 export type Uuid = `${string}-${string}-${string}-${string}-${string}`;

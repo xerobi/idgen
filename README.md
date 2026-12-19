@@ -1,6 +1,6 @@
 # @xerobi/idgen
 
-Prefixed, URL-safe, unambiguous random IDs, a UUID generator covering every version supported by [`uuid`](https://www.npmjs.com/package/uuid), ULIDs, Snowflake IDs, CUID2s, and an edge-compatible one-time passcode (OTP) generator.
+Prefixed, URL-safe, unambiguous random IDs, a UUID generator (versions 1, 3, 4, 5, 6 and 7), ULIDs, Snowflake IDs, CUID2s, and an edge-compatible one-time passcode (OTP) generator.
 
 - Default alphabet: lowercase letters and digits, excluding `0`, `1`, `l`, `o`
 - Default: 32 random characters after the prefix
@@ -239,6 +239,13 @@ const gen = new UuidGenerator({ version: 4 }); // 1, 4, 6 or 7
 gen.generate();
 ```
 
+### Time ranges and options
+
+- **v1 and v6** hold a 60-bit timestamp, which covers 1582-10-15 to the year 5236. **v7** holds 48 bits of Unix milliseconds. An explicit `msecs` outside the range throws a `RangeError` instead of silently wrapping around.
+- Per-call options (`Version1Options`, `Version4Options`, `Version6Options`, `Version7Options`) let you supply `random`, `rng`, `msecs`, `nsecs`, `clockseq`, `node` and `seq` for deterministic output. `random` and `rng` must provide at least 16 bytes; the array you pass is never modified.
+- v1, v6 and v7 share per-process state so IDs created in the same millisecond stay unique and v7 stays strictly increasing, even if the clock goes backwards.
+- `v3` and `v5` hash the UTF-8 bytes of the name. A string containing an unpaired surrogate throws a `TypeError` rather than being silently altered.
+
 ### Without hyphens
 
 Set `hyphens: false` to get 32 hex characters instead of the 8-4-4-4-12 form. The default is `true`.
@@ -259,7 +266,11 @@ compact.is(value);    // accepts only the 32-character form
 
 To convert a single value, use `strip()` and `hyphenate()` on any generator.
 
-`UUID_NIL`, `UUID_MAX` and `UUID_NAMESPACES` (`DNS`, `URL`, `OID`, `X500`) are exported as constants. Versions 2 and 8 are not provided by the `uuid` package and are not supported.
+`UUID_NIL`, `UUID_MAX` and `UUID_NAMESPACES` (`DNS`, `URL`, `OID`, `X500`) are exported as constants. Versions 2 and 8 are not supported.
+
+## No dependencies
+
+`@xerobi/idgen` has no runtime dependencies. Everything it needs is implemented in the package: random strings (a port of nanoid's unbiased algorithm), every UUID version including the MD5 and SHA-1 used by v3 and v5, and the SHA3-512 used by CUID2. Output is checked against the reference implementations and published test vectors (RFC 9562, `uuid`, `nanoid`, `@paralleldrive/cuid2`) and against `node:crypto` in the test suite. The only API used at runtime is Web Crypto (`globalThis.crypto`), so it runs unchanged in browsers, Bun, Deno, Node 20+ and edge runtimes.
 
 ## Snowflake IDs
 

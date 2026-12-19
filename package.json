@@ -42,7 +42,7 @@
     "LICENSE"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "publishConfig": {
     "access": "public",
@@ -55,9 +55,6 @@
     "test": "bun test",
     "prepublishOnly": "bun run typecheck && bun run test && bun run build",
     "test:fuzz": "FUZZ_RUNS=20000 bun test test/fuzz.test.ts"
-  },
-  "dependencies": {
-    "uuid": "^14.0.3"
   },
   "devDependencies": {
     "@types/bun": "latest",
