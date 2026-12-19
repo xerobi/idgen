@@ -1,7 +1,7 @@
 {
   "name": "@xerobi/idgen",
   "version": "0.3.5",
-  "description": "Configurable prefixed random ID and UUID generation for Xerobi projects.",
+  "description": "Configurable prefixed random IDs, UUIDs, ULIDs, Snowflake IDs, CUID2s and OTPs for Xerobi projects.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -20,7 +20,12 @@
     "uuidv7",
     "identifier",
     "unique-id",
-    "xerobi"
+    "xerobi",
+    "ulid",
+    "snowflake",
+    "cuid",
+    "cuid2",
+    "otp"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -49,7 +54,8 @@
     "build": "bun run clean && bun build ./src/index.ts --outdir dist --target node --format esm --packages external && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "prepublishOnly": "bun run typecheck && bun run test && bun run build"
+    "prepublishOnly": "bun run typecheck && bun run test && bun run build",
+    "test:fuzz": "FUZZ_RUNS=20000 bun test test/fuzz.test.ts"
   },
   "dependencies": {
     "nanoid": "^5.1.5",
@@ -57,6 +63,7 @@
   },
   "devDependencies": {
     "@types/bun": "latest",
+    "fast-check": "^5.0.1",
     "typescript": "^5.9.0"
   }
 }

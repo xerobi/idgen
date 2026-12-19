@@ -1,6 +1,6 @@
 # @xerobi/idgen
 
-Prefixed, URL-safe, unambiguous random IDs, a UUID generator covering every version supported by [`uuid`](https://www.npmjs.com/package/uuid), and an edge-compatible one-time passcode (OTP) generator.
+Prefixed, URL-safe, unambiguous random IDs, a UUID generator covering every version supported by [`uuid`](https://www.npmjs.com/package/uuid), ULIDs, Snowflake IDs, CUID2s, and an edge-compatible one-time passcode (OTP) generator.
 
 - Default alphabet: lowercase letters and digits, excluding `0`, `1`, `l`, `o`
 - Default: 32 random characters after the prefix
@@ -68,9 +68,146 @@ import { DEFAULT_PREFIXES, IdGenerator } from "@xerobi/idgen";
 const gen = new IdGenerator({ prefixes: { ...DEFAULT_PREFIXES, report: "rpt" } });
 ```
 
-## UUIDs
+## ULID
 
-`uuidgen` is a default instance of `UuidGenerator`. `generate()` returns a v7 UUID (time-ordered, index friendly) by default.
+`ULIDGenerator` creates Universally Unique Lexicographically Sortable Identifiers (ULIDs). ULIDs are 128-bit identifiers that are lexicographically sortable, making them ideal for databases and distributed systems.
+
+- **Sortable.** ULIDs sort by creation time, making them ideal for indexed databases.
+- **Compatible.** 128-bit values, same size as UUIDs.
+- **Readable.** 26-character base32 encoding (Crockford's Base32, excluding ambiguous characters).
+- **Edge compatible.** Uses only Web Crypto (`crypto.getRandomValues`). Works on Cloudflare Workers, Vercel Edge, Deno, Bun, browsers and Node 18+.
+
+### Quick start
+
+```ts
+import { createULIDGenerator, generateULID, ulidgen } from "@xerobi/idgen";
+
+// Simple usage
+const ulid = generateULID(); // e.g., "01H5Z7X9W3V2P4R6T8K0M2N4P6"
+
+// With custom timestamp (milliseconds since epoch)
+const ulid = generateULID({ time: 1234567890000 });
+
+// Using the default generator
+const ulid = ulidgen.generate();
+
+// Create a custom generator
+const ulidgen = createULIDGenerator();
+const ulid = ulidgen.generate();
+```
+
+### Defaults
+
+| Constant | Value | Description |
+| --- | --- | --- |
+| `ULID_LENGTH` | `26` | Total length in characters |
+| `ULID_TIME_LENGTH` | `10` | Time component length |
+| `ULID_RANDOM_LENGTH` | `16` | Random component length |
+| `ULID_BYTES` | `16` | Total length in bytes (128 bits) |
+| `ULID_MAX_TIME` | `2^48 - 1` | Maximum timestamp value |
+| `ULID_MIN_TIME` | `0` | Minimum timestamp value |
+
+### Methods
+
+```ts
+import { createULIDGenerator } from "@xerobi/idgen";
+
+const ulidgen = createULIDGenerator();
+
+// Generate a ULID
+const ulid = ulidgen.generate();
+
+// Generate with custom timestamp
+const ulid = ulidgen.generate({ time: Date.now() });
+
+// Generate with full details
+const { value, time, random } = ulidgen.generateDetailed();
+
+// Encode from timestamp and randomness
+const ulid = ulidgen.encode(timestamp, new Uint8Array(10));
+
+// Decode a ULID
+const { value, time, random } = ulidgen.decode(ulid);
+
+// Extract timestamp only
+const timestamp = ulidgen.time(ulid);
+
+// Validate a ULID
+const valid = ulidgen.is(ulid); // or use the static method: ULIDGenerator.is(ulid)
+```
+
+### ULID Structure
+
+A ULID is a 26-character string composed of:
+
+- **Time component (10 chars):** 48-bit timestamp in milliseconds since epoch, encoded in base32
+- **Random component (16 chars):** 80 bits of cryptographically secure randomness, encoded in base32
+
+The base32 alphabet used is Crockford's Base32, which excludes ambiguous characters (I, L, O, U) to prevent confusion.
+
+### Sorting
+
+ULIDs are lexicographically sortable by creation time:
+
+```ts
+const ulid1 = generateULID({ time: 1000 }); // "0000000000" + random...
+const ulid2 = generateULID({ time: 2000 }); // "0000000001" + random...
+const ulid3 = generateULID({ time: 3000 }); // "0000000002" + random...
+
+// Sorts correctly
+[ulid3, ulid1, ulid2].sort(); // [ulid1, ulid2, ulid3]
+```
+
+### Custom Random Generator
+
+For testing or special environments, you can provide a custom random byte generator:
+
+```ts
+import { createULIDGenerator } from "@xerobi/idgen";
+
+let counter = 0;
+const ulidgen = createULIDGenerator({
+  random: () => {
+    const bytes = new Uint8Array(10);
+    for (let i = 0; i < 10; i++) {
+      bytes[i] = counter++ % 256;
+    }
+    return bytes;
+  }
+});
+
+const ulid = ulidgen.generate(); // Predictable ULID for testing
+```
+
+### Comparison with UUID
+
+| Feature | ULID | UUID v4 | UUID v7 |
+| --- | --- | --- | --- |
+| Sortable | ✅ Yes | ❌ No | ✅ Yes |
+| Length | 26 chars | 36 chars | 36 chars |
+| Encoding | Base32 | Hex | Hex |
+| Timestamp | ✅ 48-bit | ❌ No | ✅ 48-bit |
+| Randomness | 80 bits | 122 bits | 74 bits |
+| Case-sensitive | ❌ No (uppercase) | ❌ No (lowercase) | ❌ No (lowercase) |
+| Ambiguous chars | ❌ No | ❌ No | ❌ No |
+
+### Use Cases
+
+ULIDs are ideal for:
+
+- **Database primary keys:** Sortable, compact, and URL-safe
+- **Distributed systems:** Unique across nodes without coordination
+- **Logging:** Sortable timestamps built-in
+- **URLs:** Shorter than UUIDs, no special characters
+- **Time-series data:** Natural ordering by creation time
+
+### Security Notes
+
+- **Randomness:** Uses `crypto.getRandomValues` for cryptographically secure randomness
+- **Collision resistance:** 80 bits of randomness provides excellent collision resistance
+- **Predictability:** ULIDs are not predictable; the random component prevents enumeration
+- **No secrets:** ULIDs do not contain any secret information
+
 
 ```ts
 import { UUID_NAMESPACES, UuidGenerator, uuidgen } from "@xerobi/idgen";
@@ -123,6 +260,56 @@ compact.is(value);    // accepts only the 32-character form
 To convert a single value, use `strip()` and `hyphenate()` on any generator.
 
 `UUID_NIL`, `UUID_MAX` and `UUID_NAMESPACES` (`DNS`, `URL`, `OID`, `X500`) are exported as constants. Versions 2 and 8 are not provided by the `uuid` package and are not supported.
+
+## Snowflake IDs
+
+64-bit, roughly time-ordered integers in the style of Twitter and Discord. They are compact, sort by creation time, and fit in a database `BIGINT`.
+
+```
+| 1 bit unused | 41 bits timestamp | 10 bits node id | 12 bits sequence |
+```
+
+```ts
+import { createSnowflakeGenerator, isSnowflake } from "@xerobi/idgen";
+
+const snowflakes = createSnowflakeGenerator({ nodeId: 7 });
+
+const id = snowflakes.generate();     // "1823749284723712000" (decimal string)
+snowflakes.generateBigInt();          // 1823749284723712001n
+snowflakes.decode(id);                // { id, timestamp, date, nodeId: 7, sequence: 0 }
+snowflakes.time(id);                  // Unix milliseconds
+isSnowflake(id);                      // true
+```
+
+- **Strings by default.** A 64-bit value does not fit in a JavaScript `number`; `JSON.parse` would silently corrupt it. Use `generate()` (decimal string) or `generateBigInt()`.
+- **Node id.** 0 to 1023. Two generators running at the same time must not share one, or they can produce the same ID. If you omit `nodeId` a random one is picked, which is fine for development but not a guarantee in production. The default `snowflakegen` instance always uses a random node id.
+- **Epoch.** Timestamps count from Twitter's epoch (2010-11-04) by default, good for about 69 years. Pass `epoch` (Unix milliseconds) to change it; `decode` uses the generator's epoch.
+- **Throughput.** Up to 4096 IDs per millisecond per node. When the sequence runs out the generator waits for the next millisecond.
+- **Clock safety.** If the clock moves backwards by up to `maxClockDrift` ms (default 5) the generator keeps issuing IDs from the last timestamp. Larger jumps throw instead of risking duplicates.
+- **Testing.** Pass `now: () => number` to control the clock.
+
+Snowflakes are ordered but **predictable** (they reveal creation time and volume). Do not use them as secrets or unguessable tokens.
+
+## CUID2
+
+Collision-resistant, URL-safe, **unsortable** IDs. CUID2 hashes time, a counter, a host fingerprint and random salt with SHA3-512, so the output reveals nothing about creation time or ordering. This follows the reference algorithm of [`@paralleldrive/cuid2`](https://github.com/paralleldrive/cuid2) and is verified against its output.
+
+```ts
+import { createCuidGenerator, generateCuid, isCuid } from "@xerobi/idgen";
+
+generateCuid();                              // "tz4a98xxat96iws9zmbrgj3a" (24 chars)
+
+const cuids = createCuidGenerator({ length: 10 });
+cuids.generate();                            // "gstslz1iu1"
+isCuid("tz4a98xxat96iws9zmbrgj3a");          // true
+```
+
+- **Length** is 2 to 32 characters (default 24). IDs always start with a lowercase letter and contain only `a-z` and `0-9`.
+- **Randomness** comes from `crypto.getRandomValues`. A custom `random: () => number` (in `[0, 1)`) is accepted for tests; values outside that range throw.
+- **No dependencies.** SHA3-512 is implemented in the package, so generation stays synchronous and edge compatible.
+- **Testing.** Pass `now`, `random`, `counter` and `fingerprint` for deterministic output.
+
+`isCuid` checks the shape only; because the hash is opaque, an ID cannot be proven to have come from a CUID2 generator.
 
 ## OTP
 
@@ -379,6 +566,16 @@ expect((await otp.verify("user-1", code)).valid).toBe(true);
 bun install
 bun test
 bun run build
+```
+
+### Fuzz tests
+
+`test/fuzz.test.ts` uses [fast-check](https://fast-check.dev) to throw arbitrary input at every generator and validator: round trips must be lossless, `is*` functions must never throw, and everything generated must validate. It also checks the built-in SHA3-512 against `node:crypto`.
+
+```sh
+bun run test:fuzz                         # 20,000 runs per property
+FUZZ_RUNS=500 bun test test/fuzz.test.ts  # the default, also run by `bun test`
+FUZZ_SEED=123456 bun test test/fuzz.test.ts  # replay a failure (seed is in the failure message)
 ```
 
 ## Releasing
