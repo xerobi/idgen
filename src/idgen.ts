@@ -1,4 +1,4 @@
-import { customAlphabet } from "nanoid";
+import { customAlphabet } from "./random.js";
 
 /** Lowercase + digits, excluding ambiguous characters (0, 1, l, o). */
 export const DEFAULT_ALPHABET = "23456789abcdefghijkmnpqrstuvwxyz";
@@ -119,7 +119,7 @@ export class IdGenerator<P extends Prefixes = typeof DEFAULT_PREFIXES> {
     this.length = length;
     this.separator = separator;
     this.prefixes = prefixes;
-    this.#random = customAlphabet(alphabet, length);
+    this.#random = customAlphabet(chars, length);
     this.#alphabetSet = new Set(chars);
   }
 
@@ -145,11 +145,13 @@ export class IdGenerator<P extends Prefixes = typeof DEFAULT_PREFIXES> {
   }
 
   #isRandomPart(value: unknown): boolean {
-    if (typeof value !== "string" || value.length !== this.length) return false;
+    if (typeof value !== "string") return false;
+    // Count code points, not UTF-16 units, so alphabets outside the BMP work.
+    let count = 0;
     for (const ch of value) {
-      if (!this.#alphabetSet.has(ch)) return false;
+      if (++count > this.length || !this.#alphabetSet.has(ch)) return false;
     }
-    return true;
+    return count === this.length;
   }
 
   #head(kind: keyof P & string): string {

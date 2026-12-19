@@ -10,6 +10,7 @@ import * as fc from "fast-check";
 import { CuidGenerator, CUID_MAX_LENGTH, CUID_MIN_LENGTH, cuidHash, isCuid } from "../src/cuid.js";
 import { IdGenerator } from "../src/idgen.js";
 import { OTPGenerator } from "../src/otp.js";
+import { customAlphabet } from "../src/random.js";
 import { sha3_512 } from "../src/sha3.js";
 import {
   isSnowflake,
@@ -409,6 +410,41 @@ describe("fuzz: IDs", () => {
       fc.property(fc.anything(), (v) => {
         expect(throws(() => g.is(v))).toBe(false);
         expect(throws(() => g.is("user", v))).toBe(false);
+      }),
+      params,
+    );
+  });
+});
+
+describe("fuzz: random strings", () => {
+  test("any valid alphabet and size yields exactly size characters from the alphabet", () => {
+    fc.assert(
+      fc.property(
+        fc.uniqueArray(fc.constantFrom(..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789😀😁é✓".match(/./gu)!), {
+          minLength: 2,
+          maxLength: 60,
+        }),
+        fc.integer({ min: 1, max: 300 }),
+        (chars, size) => {
+          const id = customAlphabet(chars, size)();
+          const out = [...id];
+          expect(out).toHaveLength(size);
+          for (const ch of out) expect(chars).toContain(ch);
+        },
+      ),
+      params,
+    );
+  });
+
+  test("any byte source gives valid output, or keeps asking for more", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 2, max: 255 }), fc.integer({ min: 1, max: 100 }), fc.integer({ min: 0, max: 2 ** 32 - 1 }), (n, size, seed) => {
+        const alphabet = Array.from({ length: n }, (_, i) => String.fromCodePoint(0x100 + i));
+        let s = seed;
+        const bytes = (k: number) => Uint8Array.from({ length: k }, () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) >>> 24));
+        const id = [...customAlphabet(alphabet, size, bytes)()];
+        expect(id).toHaveLength(size);
+        for (const ch of id) expect(alphabet).toContain(ch);
       }),
       params,
     );

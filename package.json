@@ -1,6 +1,6 @@
 {
   "name": "@xerobi/idgen",
-  "version": "0.3.6",
+  "version": "0.3.5",
   "description": "Configurable prefixed random IDs, UUIDs, ULIDs, Snowflake IDs, CUID2s and OTPs for Xerobi projects.",
   "license": "MIT",
   "type": "module",
@@ -15,7 +15,6 @@
   },
   "keywords": [
     "id",
-    "nanoid",
     "uuid",
     "uuidv7",
     "identifier",
@@ -58,7 +57,6 @@
     "test:fuzz": "FUZZ_RUNS=20000 bun test test/fuzz.test.ts"
   },
   "dependencies": {
-    "nanoid": "^5.1.5",
     "uuid": "^14.0.3"
   },
   "devDependencies": {
