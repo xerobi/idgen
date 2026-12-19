@@ -1,6 +1,6 @@
 {
   "name": "@xerobi/idgen",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "Configurable prefixed random IDs, UUIDs, ULIDs, Snowflake IDs, CUID2s and OTPs for Xerobi projects.",
   "license": "MIT",
   "type": "module",
