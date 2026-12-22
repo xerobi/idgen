@@ -134,8 +134,10 @@ export class CuidGenerator {
 
   private readonly random: () => number;
   private readonly now: () => number;
-  private readonly fingerprint: string;
-  private counter: number;
+  // Counter and fingerprint are random; they are created on first use, not in the constructor, because some
+  // runtimes (Cloudflare Workers) forbid random values in global scope and `cuidgen` is built at import time.
+  private fingerprintValue: string | undefined;
+  private counter: number | undefined;
 
   constructor(options: CuidGeneratorOptions = {}) {
     const length = options.length ?? CUID_DEFAULT_LENGTH;
@@ -146,8 +148,8 @@ export class CuidGenerator {
     }
 
     const random = options.random ?? cryptoRandom;
-    const counter = options.counter ?? Math.floor(draw(random) * INITIAL_COUNT_MAX);
-    if (!Number.isSafeInteger(counter) || counter < 0) {
+    const counter = options.counter;
+    if (counter !== undefined && (!Number.isSafeInteger(counter) || counter < 0)) {
       throw new RangeError(`counter must be a non-negative safe integer, got ${counter}`);
     }
 
@@ -155,7 +157,7 @@ export class CuidGenerator {
     this.random = random;
     this.now = options.now ?? Date.now;
     this.counter = counter;
-    this.fingerprint = options.fingerprint ?? createFingerprint(random);
+    this.fingerprintValue = options.fingerprint;
   }
 
   /** Generates a CUID2. */
@@ -163,12 +165,14 @@ export class CuidGenerator {
     const firstLetter = LETTERS[Math.floor(draw(this.random) * LETTERS.length)]!;
 
     const time = this.now().toString(36);
+    this.counter ??= Math.floor(draw(this.random) * INITIAL_COUNT_MAX);
+    this.fingerprintValue ??= createFingerprint(this.random);
     const count = (this.counter++).toString(36);
 
     // The salt is as long as the ID so the hash input carries enough entropy.
     const salt = createEntropy(this.length, this.random);
 
-    return firstLetter + cuidHash(time + salt + count + this.fingerprint).substring(1, this.length);
+    return firstLetter + cuidHash(time + salt + count + this.fingerprintValue).substring(1, this.length);
   }
 
   /** True when `value` looks like a CUID2. */

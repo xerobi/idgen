@@ -115,27 +115,34 @@ function randomNodeId(): number {
 // ============================================================
 
 export class SnowflakeGenerator {
-  readonly nodeId: number;
   readonly epoch: number;
   readonly maxClockDrift: number;
 
   private readonly now: () => number;
+  // A random node id is drawn on first use, not in the constructor: some runtimes (Cloudflare Workers)
+  // forbid random values in global scope, and the default generator below is built at import time.
+  private resolvedNodeId: number | undefined;
   private lastTimestamp = -1;
   private sequence = 0;
 
   constructor(options: SnowflakeGeneratorOptions = {}) {
-    const nodeId = options.nodeId ?? randomNodeId();
+    const nodeId = options.nodeId;
     const epoch = options.epoch ?? SNOWFLAKE_DEFAULT_EPOCH;
     const maxClockDrift = options.maxClockDrift ?? SNOWFLAKE_DEFAULT_MAX_CLOCK_DRIFT;
 
-    assertInteger("nodeId", nodeId, 0, SNOWFLAKE_MAX_NODE_ID);
+    if (nodeId !== undefined) assertInteger("nodeId", nodeId, 0, SNOWFLAKE_MAX_NODE_ID);
     assertInteger("epoch", epoch, 0, Number.MAX_SAFE_INTEGER);
     assertInteger("maxClockDrift", maxClockDrift, 0, Number.MAX_SAFE_INTEGER);
 
-    this.nodeId = nodeId;
+    this.resolvedNodeId = nodeId;
     this.epoch = epoch;
     this.maxClockDrift = maxClockDrift;
     this.now = options.now ?? Date.now;
+  }
+
+  /** This generator's node id (0..1023). Random unless set in the options; drawn on first access. */
+  get nodeId(): number {
+    return (this.resolvedNodeId ??= randomNodeId());
   }
 
   /** Generates a Snowflake as a decimal string. */

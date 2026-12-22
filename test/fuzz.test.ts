@@ -258,7 +258,7 @@ describe("fuzz: CUID2", () => {
       fc.property(
         fc.oneof(fc.double({ min: 1, noNaN: true }), fc.double({ max: -Number.MIN_VALUE, noNaN: true }), fc.constant(NaN)),
         (r) => {
-          expect(() => new CuidGenerator({ random: () => r, fingerprint: "f" })).toThrow(RangeError);
+          expect(() => new CuidGenerator({ random: () => r, fingerprint: "f" }).generate()).toThrow(RangeError);
         },
       ),
       params,

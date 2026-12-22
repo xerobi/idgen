@@ -106,8 +106,9 @@ describe("CuidGenerator", () => {
   });
 
   test("rejects a random() outside [0, 1)", () => {
-    expect(() => createCuidGenerator({ random: () => 1, fingerprint: "f" })).toThrow(RangeError);
-    expect(() => createCuidGenerator({ random: () => NaN, fingerprint: "f" })).toThrow(RangeError);
+    // Random values are drawn on first use, so a bad random() surfaces from generate().
+    expect(() => createCuidGenerator({ random: () => 1, fingerprint: "f" }).generate()).toThrow(RangeError);
+    expect(() => createCuidGenerator({ random: () => NaN, fingerprint: "f" }).generate()).toThrow(RangeError);
     const gen = createCuidGenerator({ random: lcg(1), fingerprint: "f" });
     expect(gen.generate()).toBeTruthy();
   });
