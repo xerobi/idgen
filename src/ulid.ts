@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Xerobi Labs (https://xerobi.com)
+// SPDX-License-Identifier: MIT
+// Author: Anis Afifi
+
 // ULID (Universally Unique Lexicographically Sortable Identifier) generation.
 //
 // Edge compatible: uses only Web Crypto (`globalThis.crypto`).

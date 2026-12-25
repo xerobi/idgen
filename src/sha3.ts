@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Xerobi Labs (https://xerobi.com)
+// SPDX-License-Identifier: MIT
+// Author: Anis Afifi
+
 // Minimal, dependency-free SHA3-512 (FIPS 202).
 //
 // CUIDv2 hashes with SHA3-512. Web Crypto has no SHA3 and its digest API is

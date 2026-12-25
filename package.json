@@ -54,10 +54,15 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "prepublishOnly": "bun run typecheck && bun run test && bun run build",
-    "test:fuzz": "FUZZ_RUNS=20000 bun test test/fuzz.test.ts"
+    "test:fuzz": "FUZZ_RUNS=20000 bun test test/fuzz.test.ts",
+    "check": "biome check .",
+    "fix": "biome check --write .",
+    "lint:plugins": "biome lint --only=plugin ."
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@types/bun": "latest",
+    "@xerobi/biome": "^0.2.8",
     "fast-check": "^5.0.1",
     "typescript": "^5.9.0"
   }

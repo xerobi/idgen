@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Xerobi Labs (https://xerobi.com)
+// SPDX-License-Identifier: MIT
+// Author: Anis Afifi
+
 // Minimal, dependency-free MD5 and SHA-1 (internal; not exported from the package).
 //
 // Name-based UUIDs need MD5 (v3) and SHA-1 (v5). Web Crypto has no MD5 and its

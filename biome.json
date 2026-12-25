@@ -1,0 +1,9 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "extends": [
+    "@xerobi/biome/configs/recommended"
+  ],
+  "plugins": [
+    "@xerobi/biome/presets/recommended"
+  ]
+}

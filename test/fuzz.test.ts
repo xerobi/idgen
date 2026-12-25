@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Xerobi Labs (https://xerobi.com)
+// SPDX-License-Identifier: MIT
+// Author: Anis Afifi
+
 // Property-based fuzz tests (fast-check).
 //
 // Every property feeds arbitrary input to the public API and checks an

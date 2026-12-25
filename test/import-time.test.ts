@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Xerobi Labs (https://xerobi.com)
+// SPDX-License-Identifier: MIT
+// Author: Anis Afifi
+
 import { expect, test } from "bun:test";
 
 // Cloudflare Workers forbid random values, timers and I/O in global scope, and the package builds its default

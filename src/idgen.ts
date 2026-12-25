@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Xerobi Labs (https://xerobi.com)
+// SPDX-License-Identifier: MIT
+// Author: Anis Afifi
+
 import { customAlphabet } from "./random.js";
 
 /** Lowercase + digits, excluding ambiguous characters (0, 1, l, o). */
